@@ -1,0 +1,6 @@
+{
+  "name": "pooria-web-browser-tests",
+  "private": true,
+  "type": "module",
+  "devDependencies": { "jsdom": "25.0.1" }
+}

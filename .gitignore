@@ -1,0 +1,12 @@
+/.build/
+/bin/pooria-web*
+/browser/dist/
+/dist/
+node_modules/
+__pycache__/
+.pooria-web/
+*.pbc
+*.pdb
+*.pdb-wal
+/examples/*/dist/
+/examples/*/uploads/
