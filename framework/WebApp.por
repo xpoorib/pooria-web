@@ -261,12 +261,19 @@ function static(app as App, prefix as Text, dir as Text) as Void
   Collections.push(app.mounts, Mount { prefix: prefix, dir: dir }).
 end
 
+let client_warned as Bool be false.
+
 # Load the browser program (client.por). Put the result in the page's <head>.
 # `dev`, `build` and `export` compile it; see docs/client.md.
 function client(app as App) as Node
   let dir as Text be client_dir().
   if not Files.exists(dir + "/client.pbc") then
-    raise "the browser program is not built: use pooria-web dev, build or export (it compiles client.por)".
+    # `run` and `test` do not compile it; the page still works without it
+    if not client_warned then
+      set client_warned to true.
+      log("client.por is not compiled, leaving it out: dev, build and export compile it").
+    end
+    return Html.fragment([]).
   end
   return Html.el("script", {"type": "module", "src": asset(app, "/_pw/pooria-web.js"), "data-program": Html.with_base(asset(app, "/_pw/client.pbc")), "data-wasm": Html.with_base(asset(app, "/_pw/pooria-web.wasm"))}, []).
 end
@@ -866,6 +873,10 @@ function failure(c as Context, e as Error) as Response
     let at as Int be Strings.find(rest, ":").
     return error_response(c, to_int(Strings.slice(rest, 0, at)), Strings.slice(rest, at + 1, Strings.length(rest))).
   end
+  if e.kind == "input" then
+    # the runtime could not decode what the client sent
+    return error_response(c, 400, "The request is malformed: " + e.message + ".").
+  end
   log("error in " + c.method + " " + c.path + ": " + e.message).
   if c.app.mode == "development" then
     return error_response(c, 500, e.message).
@@ -956,14 +967,23 @@ function route_request(c as Context) as Any
   return nil.
 end
 
+# Errors become responses at the layer where they happen, so the middleware
+# around it (logging, for one) still sees every outcome.
 function run_layers(c as Context, layers as List[Any], at as Int, last as Func) as Response
-  if at >= len(layers) then
-    return to_response(last(c)).
+  attempt
+    if at >= len(layers) then
+      return to_response(last(c)).
+    end
+    let layer as Func be Conversion.expect_func(layers[at]).
+    return to_response(layer(c, function() as Any
+      return run_layers(c, layers, at + 1, last).
+    end)).
+  rescue e as Error
+    if c.exporting then
+      raise e.
+    end
+    return failure(c, e).
   end
-  let layer as Func be Conversion.expect_func(layers[at]).
-  return to_response(layer(c, function() as Any
-    return run_layers(c, layers, at + 1, last).
-  end)).
 end
 
 function guarded_route(c as Context) as Any
@@ -1285,7 +1305,7 @@ function serve_request(app as App, e as Map[Any, Any]) as Void
   rescue problem as Error
     # malformed query strings and responses the transport refused
     let status as Int be 500.
-    if problem.message == "invalid URL encoding" or Strings.starts_with(problem.message, ABORT) then
+    if problem.kind == "input" or Strings.starts_with(problem.message, ABORT) then
       set status to 400.
     else
       log("error: " + problem.message).

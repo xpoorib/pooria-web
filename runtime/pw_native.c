@@ -118,7 +118,7 @@ static Value n_url_decode(VM *vm, Value *args, int argc) {
   ok = ok && pw_utf8_valid((unsigned char *)t, n);
   Value v = ok ? pw_text(vm, t, n) : val_nil();
   free(t);
-  if (!ok) vm_raise_msg(vm, "http", "invalid URL encoding");
+  if (!ok) vm_raise_msg(vm, "input", "invalid URL encoding");
   return v;
 }
 

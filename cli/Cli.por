@@ -3,6 +3,7 @@ use Strings.
 use Collections.
 use Conversion.
 use Files.
+use Html.
 use Time.
 use PwNative.
 use PwStarter.
@@ -141,6 +142,30 @@ function stop_child(pid as Int) as Void
   end
 end
 
+# Internal: answers on the development port while there is no working build,
+# so the browser shows the errors instead of a refused or hanging connection.
+function dev_error() as Void
+  PwNative.pw_serve("127.0.0.1", 0, to_int(Files.env("POORIA_WEB_FD")), {}).
+  while true do
+    let e as Any be PwNative.pw_poll(1000).
+    if e != nil then
+      let event as Map[Any, Any] be Conversion.expect_map(e).
+      if event["type"] == "shutdown" then
+        PwNative.pw_stop().
+        return.
+      end
+      if event["type"] == "request" then
+        let message as Text be Files.read(Files.env("POORIA_WEB_DEV_ERROR")).
+        if message == "" then
+          set message to "The application stopped. The terminal shows why.".
+        end
+        PwNative.pw_respond(Conversion.expect_int(event["id"]), 500, ["Content-Type", "text/html; charset=utf-8", "Cache-Control", "no-store"],
+          "<!doctype html><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"1\"><title>Build error</title><pre style=\"font:14px/1.5 monospace;white-space:pre-wrap;padding:24px\">" + Html.escape(message) + "</pre>").
+      end
+    end
+  end
+end
+
 function dev() as Void
   let path as Text be app_file().
   let host as Text be flag("host", Files.env_or("HOST", "127.0.0.1")).
@@ -157,6 +182,7 @@ function dev() as Void
   PwNative.pw_catch_stop().
   print("development server on http://" + host + ":" + to_text(bound[1]) + "  (Ctrl-C stops it)").
   let child as Int be 0.
+  let working as Bool be false.
   let seen as Text be "".
   while not PwNative.pw_stop_requested() do
     let now as Text be PwNative.pw_fingerprint(["."], ".por").
@@ -172,12 +198,15 @@ function dev() as Void
       Files.write(error_file, problem).
       if problem != "" then
         print(problem).
-        if child != 0 then
+        if working then
           print("still serving the last working version").
+        else if child == 0 then
+          set child to PwNative.pw_spawn([self(), "dev-error"], env, fd, "").
         end
       else
         stop_child(child).
         set child to PwNative.pw_spawn([self(), "run", path], env, fd, "").
+        set working to true.
         print("ready in " + to_text(Time.now() - started) + " ms").
       end
     end
@@ -185,7 +214,8 @@ function dev() as Void
       let code as Any be PwNative.pw_wait(child, false).
       if code != nil then
         print("the application stopped (exit code " + to_text(code) + "); waiting for a change").
-        set child to 0.
+        set working to false.
+        set child to PwNative.pw_spawn([self(), "dev-error"], env, fd, "").
       end
     end
     Time.sleep(150).
@@ -334,6 +364,8 @@ else if command == "start" then
   start().
 else if command == "export" then
   export().
+else if command == "dev-error" then
+  dev_error().
 else if command == "routes" then
   let code as Int be again(["run", app_file()], {"POORIA_WEB_ROUTES": "1"}, "").
   IO.exit(code).

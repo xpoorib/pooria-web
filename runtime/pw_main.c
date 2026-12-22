@@ -12,7 +12,7 @@ extern const char pw_cli_source[];
 
 static int is_ours(int argc, char **argv) {
   static const char *names[] = {"new", "dev", "start", "export", "routes", "doctor", "help",
-                                "--help", "-h", "version", "--version", NULL};
+                                "--help", "-h", "version", "--version", "dev-error", NULL};
   if (argc < 2) return 1;
   if (strcmp(argv[1], "build") == 0) { /* `build x.por` is the compiler's */
     size_t n = argc > 2 ? strlen(argv[2]) : 0;

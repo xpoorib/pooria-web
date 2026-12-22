@@ -62,6 +62,20 @@ function first_or_404(db as Int, sql as Text, params as List[Any]) as Map[Any, A
   return Conversion.expect_map(row).
 end
 
+# The single value of a one-column query such as SELECT COUNT(*); nil when
+# there is no row.
+function scalar(db as Int, sql as Text, params as List[Any]) as Any
+  let row as Any be first(db, sql, params).
+  if row == nil then
+    return nil.
+  end
+  let values be Collections.values(Conversion.expect_map(row)).
+  if len(values) != 1 then
+    raise "Database: scalar expects a query with one column".
+  end
+  return values[0].
+end
+
 # INSERT from a map of column values; returns nothing. Column names come from
 # your code, never from a request, and are checked anyway.
 function insert(db as Int, table as Text, row as Map[Any, Any]) as Void
@@ -94,11 +108,11 @@ function next_id(db as Int, table as Text) as Int
   if not identifier(table) then
     raise "Database: '" + table + "' is not a valid name".
   end
-  let row as Map[Any, Any] be Conversion.expect_map(first(db, "SELECT MAX(id) AS top FROM " + table, [])).
-  if row["top"] == nil then
+  let top as Any be scalar(db, "SELECT id FROM " + table + " ORDER BY id DESC LIMIT 1", []).
+  if top == nil then
     return 1.
   end
-  return Conversion.expect_int(row["top"]) + 1.
+  return Conversion.expect_int(top) + 1.
 end
 
 # Sessions that survive restarts: WebApp.use_sessions(app, Database.sessions(db)).

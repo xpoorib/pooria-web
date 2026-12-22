@@ -1073,7 +1073,7 @@ done:
   bytes_free(&name);
   bytes_free(&file);
   Value result = vm_pop(vm);
-  if (why) { vm_raise_msg(vm, "http", "invalid multipart body: %s", why); return val_nil(); }
+  if (why) { vm_raise_msg(vm, "input", "invalid multipart body: %s", why); return val_nil(); }
   return result;
 }
 
@@ -1094,7 +1094,7 @@ static Value n_body_text(VM *vm, Value *args, int argc) {
   const char *p;
   size_t n;
   if (!body_range(vm, args, argc, "pw_body_text", &p, &n)) return val_nil();
-  if (!pw_utf8_valid((const unsigned char *)p, n)) { vm_raise_msg(vm, "http", "field is not valid UTF-8"); return val_nil(); }
+  if (!pw_utf8_valid((const unsigned char *)p, n)) { vm_raise_msg(vm, "input", "field is not valid UTF-8"); return val_nil(); }
   return pw_text(vm, p, n);
 }
 

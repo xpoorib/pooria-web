@@ -85,6 +85,12 @@ function next_path(c as Context, fallback as Text) as Text
   return fallback.
 end
 
+# Compare a secret someone sent with the real one, without leaking through
+# timing how much of it was right.
+function same_secret(given as Text, expected as Text) as Bool
+  return PwNative.pw_constant_equal(PwNative.pw_sha256(given), PwNative.pw_sha256(expected)).
+end
+
 # ---- API tokens -----------------------------------------------------------------------
 
 # A signed, expiring token carrying `claims` (readable by its holder).
