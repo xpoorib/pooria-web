@@ -90,3 +90,33 @@ end
 assert(failed, "column names are checked").
 PooriaDB.close(db).
 Files.remove_all(dir).
+
+# rate limits: a burst gets no second allowance when a window ends inside it
+use Time.
+let limited be WebApp.create({}).
+WebApp.guarded(WebApp.get(limited, "/", function(c as Context) as Any
+  return "ok".
+end), WebApp.rate_limit(5, 1000)).
+function hit() as Int
+  return WebApp.request(limited, "GET", "/", {}, "").status.
+end
+let boundary as Int be (Time.now() / 1000 + 1) * 1000.
+if boundary - Time.now() < 200 then
+  set boundary to boundary + 1000.
+end
+while Time.now() < boundary - 60 do
+  Time.sleep(5).
+end
+for i from 1 to 5 do
+  assert(hit() == 200, "within the limit").
+end
+while Time.now() < boundary + 20 do
+  Time.sleep(5).
+end
+let allowed as Int be 0.
+for i from 1 to 5 do
+  if hit() == 200 then
+    set allowed to allowed + 1.
+  end
+end
+assert(allowed <= 1, "after the boundary: " + to_text(allowed)).

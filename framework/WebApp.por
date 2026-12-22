@@ -771,19 +771,29 @@ end
 
 # ---- ready-made middleware -------------------------------------------------------------------------
 
-# At most `max` requests per client address in each window.
+# At most about `max` requests per client address in any `window_ms`. The
+# previous window counts in proportion to how much of it is still in range, so
+# a burst across the boundary gets no second allowance.
 function rate_limit(max as Int, window_ms as Int) as Func
   let hits as Map[Any, Any] be {}.
+  let before as Map[Any, Any] be {}.
   let window as Int be 0.
   return function(c as Context, next as Func) as Any
-    let now as Int be Time.now() / window_ms.
+    let time as Int be Time.now().
+    let now as Int be time / window_ms.
     if now != window or len(hits) > 50000 then
+      if now == window + 1 then
+        set before to hits.
+      else if now != window then
+        set before to {}.
+      end
       set window to now.
       set hits to {}.
     end
     let n as Int be Conversion.expect_int(option(hits, c.remote, 0)) + 1.
     set hits[c.remote] to n.
-    if n > max then
+    let left as Int be window_ms - (time - now * window_ms).
+    if n + Conversion.expect_int(option(before, c.remote, 0)) * left / window_ms > max then
       set_header(c, "Retry-After", to_text(window_ms / 1000 + 1)).
       abort(429, "Too many requests. Try again later.").
     end
