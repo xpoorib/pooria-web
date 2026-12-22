@@ -69,6 +69,7 @@ async function open(url) {
 }
 async function shot(page, name) {
   if (!shots) return;
+  await page.bringToFront();
   for (const width of [1280, 390]) {
     await page.setViewport({ width, height: 850 });
     await page.screenshot({ path: join(shots, `${name}-${width}.png`) });
@@ -77,7 +78,7 @@ async function shot(page, name) {
   }
   await page.setViewport({ width: 1280, height: 850 });
 }
-const has = (page, text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 8000 }, text);
+const has = (page, text) => page.waitForFunction((t) => document.body.innerText.includes(t), { timeout: 8000, polling: 100 }, text);
 
 async function website(url) {
   const page = await open(url + '/');
@@ -119,6 +120,7 @@ try {
   await Promise.all([a.waitForNavigation(), a.click('main button')]);
   const b = await open(board + '/');
   for (const [item, customer, fault] of [['Radio <b>', 'P. Okafor', 'Hums on FM'], ['Desk lamp', 'L. Marsh', 'Flickers']]) {
+    await a.bringToFront(); // Chrome draws no frames for hidden tabs
     await a.type('[name=item]', item);
     await a.type('[name=customer]', customer);
     await a.type('[name=fault]', fault);
@@ -129,6 +131,7 @@ try {
   await shot(b, 'dashboard');
   const photo = join(work, 'p.png');
   writeFileSync(photo, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+  await a.bringToFront();
   await a.goto(board + '/jobs/1');
   await (await a.$('input[type=file]')).uploadFile(photo);
   await Promise.all([a.waitForNavigation(), a.click('form[action$="/photo"] button')]);
