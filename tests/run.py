@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end tests: real processes, real sockets, no third-party packages."""
 import base64
+import faulthandler
 import hashlib
 import hmac
 import http.client
@@ -8,6 +9,7 @@ import json
 import os
 import pathlib
 import re
+import resource
 import shutil
 import signal
 import socket
@@ -636,5 +638,32 @@ class Examples(unittest.TestCase):
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
+class Reporter(unittest.TextTestResult):
+    """Also shows failures as annotations on GitHub."""
+
+    def note(self, test, err):
+        if os.environ.get("GITHUB_ACTIONS"):
+            text = f"{test}: {err[0].__name__}: {err[1]}"[-3000:]
+            print("::error::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"), flush=True)
+
+    def addFailure(self, test, err):
+        super().addFailure(test, err)
+        self.note(test, err)
+
+    def addError(self, test, err):
+        super().addError(test, err)
+        self.note(test, err)
+
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err:
+            self.note(subtest, err)
+
+
 if __name__ == "__main__":
-    unittest.main(warnings="ignore", argv=sys.argv)
+    # macOS allows 256 open files by default; one test opens 600 connections
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft < 2048:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (min(2048, hard) if hard > 0 else 2048, hard))
+    faulthandler.dump_traceback_later(600, exit=True)
+    unittest.main(warnings="ignore", argv=sys.argv, testRunner=unittest.TextTestRunner(resultclass=Reporter, warnings="ignore"))

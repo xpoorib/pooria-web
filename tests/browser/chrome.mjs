@@ -62,7 +62,7 @@ const browser = await puppeteer.launch({
 const problems = [];
 async function open(url) {
   const page = await browser.newPage();
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url?.endsWith('/favicon.ico')) problems.push(`${m.text()} ${m.location().url ?? ''}`); });
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.goto(url);
   return page;
@@ -140,6 +140,9 @@ try {
   failed = e;
 }
 for (const p of running) p.removeAllListeners('exit').kill();
-if (failed) console.error(failed, problems);
+if (failed) {
+  console.error(failed, problems);
+  if (process.env.GITHUB_ACTIONS) console.log('::error::' + `${failed.stack}\n${problems.join('\n')}`.replaceAll('\n', '%0A'));
+}
 rmSync(work, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
