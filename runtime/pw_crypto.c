@@ -1,7 +1,7 @@
 /* Cryptographic primitives the POORIA standard library does not provide.
  *
  * SHA-1 (WebSocket handshake only), SHA-256 (FIPS 180-4), HMAC (RFC 2104),
- * PBKDF2 (RFC 8018) and scrypt (RFC 7914). tests/runtime_test.py checks all
+ * PBKDF2 (RFC 8018) and scrypt (RFC 7914). tests/run.py checks all
  * of them against Python's hashlib/OpenSSL and published vectors.
  */
 #define _POSIX_C_SOURCE 200809L

@@ -33,6 +33,9 @@ let pending as Map[Any, Any] be {}.
 
 let place as Any be nil.
 
+# The path prefix the site is served below, so that rooted links stay in it
+Html.set_base(PwNative.pw_host("base", "")).
+
 function fresh_id() as Int
   set next_id to next_id + 1.
   return next_id.
@@ -146,7 +149,8 @@ function value_of(selector as Text) as Text
   return PwNative.pw_host("value", selector).
 end
 
-# A signal holding {path, query, hash}, for client-side pages.
+# A signal holding {path, query, hash}, for client-side pages. The path is
+# relative to the site's base, as in routes.
 function location() as Signal
   if place == nil then
     set place to State.signal(JSON.parse(PwNative.pw_host("location", ""))).
@@ -155,12 +159,12 @@ function location() as Signal
 end
 # Change the address without loading a page; location() updates.
 function go(path as Text) as Void
-  PwNative.pw_host("go", path).
+  PwNative.pw_host("go", Html.with_base(path)).
   State.put(location(), JSON.parse(PwNative.pw_host("location", ""))).
 end
 # Load another page.
 function visit(url as Text) as Void
-  PwNative.pw_host("visit", Html.safe_url(url, false)).
+  PwNative.pw_host("visit", Html.with_base(Html.safe_url(url, false))).
 end
 
 # localStorage, JSON encoded. load returns nil when absent or unavailable.

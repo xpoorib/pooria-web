@@ -2,6 +2,7 @@
 /bin/pooria-web*
 /browser/dist/
 /dist/
+/site/dist/
 node_modules/
 __pycache__/
 .pooria-web/

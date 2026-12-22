@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#fff, #15171c);
+  --ink: light-dark(#1c2030, #e3e6ee);
+  --quiet: light-dark(#5a6178, #a0a7bb);
+  --mark: light-dark(#8a1f4b, #f08fb5);
+  --code: light-dark(#f3f1f4, #20232b);
+  font: 17px/1.6 system-ui, sans-serif;
+}
+body { display: grid; grid-template-columns: 14rem minmax(0, 46rem); gap: 3rem; margin: 0; padding: 3rem clamp(1.25rem, 5vw, 5rem) 6rem; color: var(--ink); background: var(--back); }
+nav ul { position: sticky; top: 3rem; margin: 0; padding: 0; list-style: none; }
+nav a { display: block; padding: .3rem 0; color: var(--quiet); text-decoration: none; }
+nav a:hover { color: var(--ink); text-decoration: underline; }
+nav a[aria-current] { color: var(--mark); font-weight: 600; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+h1 { margin: 0 0 1rem; font-size: 2.3rem; letter-spacing: -.02em; }
+h2 { margin: 2.75rem 0 .75rem; font-size: 1.45rem; }
+h3 { margin: 2rem 0 .5rem; font-size: 1.1rem; }
+main a { color: var(--mark); text-underline-offset: .15em; }
+code { padding: .1em .3em; border-radius: 3px; background: var(--code); font: .87em/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+pre { overflow-x: auto; padding: 1rem 1.15rem; border-radius: 5px; background: var(--code); }
+pre code { padding: 0; overflow-wrap: normal; }
+li { margin: .3rem 0; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
+@media (max-width: 52rem) {
+  body { display: block; padding-top: 1.25rem; }
+  nav ul { position: static; display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-bottom: 2.5rem; }
+}

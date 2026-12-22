@@ -275,7 +275,10 @@ function client(app as App) as Node
     end
     return Html.fragment([]).
   end
-  return Html.el("script", {"type": "module", "src": asset(app, "/_pw/pooria-web.js"), "data-program": Html.with_base(asset(app, "/_pw/client.pbc")), "data-wasm": Html.with_base(asset(app, "/_pw/pooria-web.wasm"))}, []).
+  return Html.el("script", {
+    "type": "module", "src": asset(app, "/_pw/pooria-web.js"), "data-base": Html.base_path(),
+    "data-program": Html.with_base(asset(app, "/_pw/client.pbc")), "data-wasm": Html.with_base(asset(app, "/_pw/pooria-web.wasm"))
+  }, []).
 end
 function client_dir() as Text
   return Files.env_or("POORIA_WEB_CLIENT", ".pooria-web/client").

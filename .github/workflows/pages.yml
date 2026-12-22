@@ -1,0 +1,37 @@
+# The documentation site, rendered by POORIA Web itself. In the repository
+# settings, Pages must have GitHub Actions as its source.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pages
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j4
+      - working-directory: site
+        run: |
+          ../bin/pooria-web test
+          ../bin/pooria-web export --base "/${GITHUB_REPOSITORY#*/}"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

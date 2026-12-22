@@ -606,6 +606,27 @@ end
         self.assertEqual(self.cli("run", "x.pbc"), "hi\n")
 
 
+class Documentation(unittest.TestCase):
+    def test_programs_compile_and_start(self):
+        """Every ```pooria block is a complete program."""
+        count = 0
+        for doc in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
+            for block in re.findall(r"^```pooria\n(.*?)^```", doc.read_text("utf-8"), re.S | re.M):
+                count += 1
+                with self.subTest(doc.name, block=count), tempfile.TemporaryDirectory() as d:
+                    pathlib.Path(d, "app.por").write_text(block, "utf-8")
+                    command = "check" if "use Browser." in block else "run"
+                    r = subprocess.run([CLI, command, "app.por"], cwd=d, env={**CLEAN, "POORIA_WEB_ROUTES": "1"}, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(r.returncode, 0, block + r.stdout + r.stderr)
+        self.assertGreater(count, 10)
+
+    def test_links_between_pages(self):
+        for doc in [ROOT / "README.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "examples").glob("*/README.md")]:
+            for link in re.findall(r"\]\(([^)]+)\)", doc.read_text("utf-8")):
+                if not link.startswith("http"):
+                    self.assertTrue((doc.parent / link).exists(), f"{doc}: {link}")
+
+
 class Examples(unittest.TestCase):
     def test_each_example(self):
         for d in sorted((ROOT / "examples").iterdir()):

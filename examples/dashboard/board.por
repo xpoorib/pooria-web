@@ -69,7 +69,7 @@ function build(path as Text) as App
   let db as Int be Database.open(path, MIGRATIONS).
   WebApp.use_sessions(app, Database.sessions(db)).
   WebApp.static(app, "/assets", "public").
-  let uploads as Text be Files.env_or("UPLOAD_DIR", "uploads").
+  let uploads as Text be Files.env_or("DATA_DIR", ".") + "/uploads".
   let signed_in be Auth.required("/login").
 
   let all_jobs be function() as List[Any]

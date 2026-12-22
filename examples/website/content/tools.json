@@ -1,0 +1,12 @@
+[
+  {"slug": "belt-sander", "name": "Belt sander", "kind": "Wood", "days": 3, "power": true, "about": "75 mm belt. Good for doors, worktops and old floorboards; too aggressive for veneer.", "bring": "Belts are not included. Buy 60 and 120 grit."},
+  {"slug": "biscuit-jointer", "name": "Biscuit jointer", "kind": "Wood", "days": 7, "power": true, "about": "Cuts slots for size 0, 10 and 20 biscuits, with a fence that sets to 45 and 90 degrees.", "bring": "Biscuits and wood glue."},
+  {"slug": "block-plane", "name": "Block plane", "kind": "Wood", "days": 14, "power": false, "about": "Low-angle plane for end grain and sticking doors. We sharpen it after every loan.", "bring": "Nothing."},
+  {"slug": "hedge-trimmer", "name": "Hedge trimmer", "kind": "Garden", "days": 3, "power": true, "about": "Battery trimmer with a 55 cm blade. Two charged batteries last about ninety minutes.", "bring": "Gloves and eye protection."},
+  {"slug": "long-reach-pruner", "name": "Long-reach pruner", "kind": "Garden", "days": 7, "power": false, "about": "Cuts branches up to 25 mm thick at a height of four metres, from the ground.", "bring": "Eye protection."},
+  {"slug": "pipe-freezer", "name": "Pipe freezing kit", "kind": "Plumbing", "days": 3, "power": false, "about": "Freezes 15 and 22 mm copper so you can change a valve without draining the system.", "bring": "A new can of freezing spray."},
+  {"slug": "radiator-key-set", "name": "Radiator tail set", "kind": "Plumbing", "days": 7, "power": false, "about": "Stepped key and hex adaptors for radiator tails and blanking plugs.", "bring": "PTFE tape."},
+  {"slug": "sds-drill", "name": "SDS hammer drill", "kind": "Masonry", "days": 3, "power": true, "about": "For concrete and engineering brick. Comes with bits from 6 to 16 mm and a depth stop.", "bring": "Ear and eye protection."},
+  {"slug": "tile-cutter", "name": "Tile cutter", "kind": "Masonry", "days": 7, "power": false, "about": "Manual score-and-snap cutter for ceramic tile up to 600 mm. Not for natural stone.", "bring": "A spare tile to practise on."},
+  {"slug": "wallpaper-steamer", "name": "Wallpaper steamer", "kind": "Decorating", "days": 3, "power": true, "about": "Four-litre tank, about an hour of steam per fill. Score the paper first.", "bring": "A wide scraper and dust sheets."}
+]

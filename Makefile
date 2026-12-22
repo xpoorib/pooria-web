@@ -18,11 +18,11 @@ LANG_SRC := common source lexer type parser sema codegen lower bc format verify 
 STARTER  := $(shell find templates/starter -type f 2>/dev/null)
 OURS     := pw_native pw_http pw_crypto pw_sys pw_main
 OBJS     := $(LANG_SRC:%=$(O)/%.o) $(OURS:%=$(O)/%.o) $(O)/stdlib_gen.o $(O)/cli_gen.o $(O)/pf_pooriadb.o
-DB_OBJS  := $(addprefix $(O)/db_,btree.o client.o db.o error.o executor.o index.o page.o query.o \
-            recovery.o schema.o serializer.o server.o sql_lexer.o sql_parser.o storage.o \
+DB_OBJS  := $(addprefix $(O)/db_,btree.o db.o error.o executor.o index.o page.o query.o \
+            recovery.o schema.o serializer.o sql_lexer.o sql_parser.o storage.o \
             transaction.o util.o wal.o)
 
-.PHONY: all wasm test test-asan test-browser clean distclean fetch fmt-check
+.PHONY: all wasm test test-asan test-browser test-chrome package clean distclean fetch fmt-check
 .SECONDARY:
 all: $(BIN)
 
@@ -87,6 +87,13 @@ test-asan:
 
 test-browser: $(BIN) wasm
 	cd tests/browser && npm ci --no-audit --no-fund && node run.mjs
+
+test-chrome: $(BIN) wasm
+	cd tests/browser && npm ci --no-audit --no-fund && node chrome.mjs
+
+# dist/pooria-web-VERSION-PLATFORM.tar.gz and its checksum
+package: $(BIN) wasm
+	bash tools/package.sh
 
 clean:
 	rm -rf $(B)/obj* bin/pooria-web* browser/dist

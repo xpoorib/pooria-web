@@ -1,0 +1,10 @@
+name: Zig
+description: Install the pinned Zig compiler where tools/build-wasm.sh looks for it
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        source tools/versions.env
+        python3 -m venv ".build/zig-$ZIG_VERSION"
+        ".build/zig-$ZIG_VERSION/bin/pip" install --quiet "ziglang==$ZIG_VERSION"

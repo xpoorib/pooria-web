@@ -5,7 +5,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 const SVG = 'http://www.w3.org/2000/svg';
 
-export async function start({ program, wasm, window = globalThis.window, onError }) {
+export async function start({ program, wasm, window = globalThis.window, onError, base = '' }) {
   const document = window.document;
   const queue = [];
   const sockets = new Map();
@@ -136,7 +136,11 @@ export async function start({ program, wasm, window = globalThis.window, onError
     if (!el) throw new Error('no element matches ' + selector);
     return el;
   };
-  const place = () => ({ path: window.location.pathname, query: window.location.search.slice(1), hash: window.location.hash.slice(1) });
+  const place = () => {
+    const full = window.location.pathname;
+    const path = base && (full === base || full.startsWith(base + '/')) ? full.slice(base.length) || '/' : full;
+    return { path, query: window.location.search.slice(1), hash: window.location.hash.slice(1) };
+  };
 
   // ---- what the program may ask for ------------------------------------------------
   const ops = {
@@ -151,6 +155,7 @@ export async function start({ program, wasm, window = globalThis.window, onError
     title: (a) => { document.title = a; return ''; },
     focus: (a) => { find(a).focus(); return ''; },
     value: (a) => String(find(a).value ?? ''),
+    base: () => base,
     location: () => JSON.stringify(place()),
     go: (a) => { window.history.pushState(null, '', a); return ''; },
     visit: (a) => { window.location.assign(a); return ''; },
@@ -279,7 +284,7 @@ export async function start({ program, wasm, window = globalThis.window, onError
 
 const tag = globalThis.document?.querySelector('script[data-program]');
 if (tag) {
-  start({ program: tag.dataset.program, wasm: tag.dataset.wasm })
+  start({ program: tag.dataset.program, wasm: tag.dataset.wasm, base: tag.dataset.base })
     .then(() => document.documentElement.setAttribute('data-pw-ready', ''))
     .catch((e) => console.error('POORIA Web: ' + e.message));
 }

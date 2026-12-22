@@ -1,0 +1,67 @@
+# Publish a release:  change VERSION, commit, then  git tag v0.1.0 && git push origin v0.1.0
+# Started by hand it builds and checks the archives without publishing.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match VERSION
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+  archive:
+    needs: tests
+    strategy:
+      matrix:
+        # the oldest supported images, so that the program runs on older systems
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # one browser runtime for all platforms: the one that was tested
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-runtime
+          path: browser/dist
+      - run: make -j4
+      - run: bash tools/package.sh
+      - name: Use the archive as a visitor would
+        run: |
+          mkdir "$RUNNER_TEMP/pw"
+          tar xzf dist/*.tar.gz -C "$RUNNER_TEMP/pw" --strip-components 1
+          cd "$RUNNER_TEMP"
+          pw/bin/pooria-web new site
+          cd site
+          ../pw/bin/pooria-web test
+          ../pw/bin/pooria-web export
+          test -s dist/_pw/pooria-web.wasm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive-${{ matrix.os }}
+          path: dist/*.tar.gz*
+  publish:
+    if: github.ref_type == 'tag'
+    needs: archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: archives
+      - run: gh release create "$GITHUB_REF_NAME" archives/* -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
