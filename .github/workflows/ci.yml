@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -j4
+      - run: make test
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # the sanitizers need less address randomisation than the runner has
+      - run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: make -j4 test-asan
+      - name: Unit tests with a collection before every allocation
+        run: POR_GC_STRESS=1 ./bin/pooria-web-asan test tests/unit
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: ./.github/actions/zig
+      - run: make -j4 && make wasm
+      - run: make test-browser
+      - run: make test-chrome
+        env:
+          CHROME: /usr/bin/google-chrome
+      - name: The end-to-end tests again, now with browser programs
+        run: python3 tests/run.py Tooling
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-runtime
+          path: browser/dist

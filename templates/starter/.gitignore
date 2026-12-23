@@ -1,0 +1,5 @@
+.pooria-web/
+dist/
+*.pdb
+*.pdb-wal
+uploads/

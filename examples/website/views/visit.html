@@ -1,0 +1,11 @@
+<h1>Visit</h1>
+<p>{{address}}. The door is step-free and there is a loading bay at the back.</p>
+<table>
+  <caption>Desk hours</caption>
+  <tbody>
+  {{#each hours}}<tr><th scope="row">{{day}}</th><td>{{open}}</td></tr>
+  {{/each}}
+  </tbody>
+</table>
+<h2>Joining</h2>
+<p>Membership costs £{{fee}} a year. Bring something with your name and address on it. You can borrow up to {{limit}} tools at once.</p>
