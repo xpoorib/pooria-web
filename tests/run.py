@@ -28,7 +28,7 @@ CLEAN = {k: v for k, v in os.environ.items() if not k.startswith("POORIA_WEB_") 
 
 def program(source, **env):
     with tempfile.TemporaryDirectory() as d:
-        path = pathlib.Path(d, "t.por")
+        path = pathlib.Path(d, "t.pooria")
         path.write_text(source, "utf-8")
         r = subprocess.run([CLI, "run", str(path)], capture_output=True, text=True, cwd=d, env={**CLEAN, **env}, timeout=120)
         if r.returncode:
@@ -50,7 +50,7 @@ class Server:
         while time.time() < end:
             m = re.search(r"http://[\d.]+:(\d+)", self.output())
             if m:
-                self.port = int(m.group(1))
+                self.pooriat = int(m.group(1))
                 return
             if self.p.poll() is not None:
                 break
@@ -68,7 +68,7 @@ class Server:
         return self.p.wait(15)
 
     def raw(self, data, wait=5):
-        with socket.create_connection(("127.0.0.1", self.port), timeout=wait) as s:
+        with socket.create_connection(("127.0.0.1", self.pooriat), timeout=wait) as s:
             s.sendall(data)
             out = b""
             try:
@@ -86,7 +86,7 @@ class Client:
         self.s, self.jar = server, {}
 
     def request(self, method, path, body=None, headers=None):
-        c = http.client.HTTPConnection("127.0.0.1", self.s.port, timeout=30)
+        c = http.client.HTTPConnection("127.0.0.1", self.s.pooriat, timeout=30)
         h = {"Cookie": "; ".join(f"{k}={v}" for k, v in self.jar.items())} if self.jar else {}
         c.request(method, path, body, {**h, **(headers or {})})
         r = c.getresponse()
@@ -115,9 +115,9 @@ class Client:
 
 class WebSocket:
     def __init__(self, server, path, headers=()):
-        self.s = socket.create_connection(("127.0.0.1", server.port), timeout=5)
+        self.s = socket.create_connection(("127.0.0.1", server.pooriat), timeout=5)
         key = base64.b64encode(os.urandom(16)).decode()
-        self.s.sendall("\r\n".join([f"GET {path} HTTP/1.1", f"Host: 127.0.0.1:{server.port}", "Upgrade: websocket", "Connection: Upgrade",
+        self.s.sendall("\r\n".join([f"GET {path} HTTP/1.1", f"Host: 127.0.0.1:{server.pooriat}", "Upgrade: websocket", "Connection: Upgrade",
                                     "Sec-WebSocket-Version: 13", f"Sec-WebSocket-Key: {key}", *headers, "", ""]).encode())
         self.buf = b""
         while b"\r\n\r\n" not in self.buf:
@@ -247,13 +247,13 @@ class Http(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         d = pathlib.Path(cls.dir.name)
         (d / "pub/sub").mkdir(parents=True)
-        (d / "app.por").write_text(APP, "utf-8")
+        (d / "app.pooria").write_text(APP, "utf-8")
         (d / "pub/a.css").write_text("a{}")
         (d / "pub/.env").write_text("secret")
         (d / "pub/big.bin").write_bytes(os.urandom(3_000_000))
         (d / "outside.txt").write_text("outside")
         (d / "pub/link.txt").symlink_to(d / "outside.txt")
-        cls.d, cls.s = d, Server(["run", "app.por"], d)
+        cls.d, cls.s = d, Server(["run", "app.pooria"], d)
 
     @classmethod
     def tearDownClass(cls):
@@ -337,7 +337,7 @@ class Http(unittest.TestCase):
         self.assertEqual(c.get("/files/big.bin").body, (self.d / "pub/big.bin").read_bytes())
         r = c.request("HEAD", "/files/big.bin")
         self.assertEqual((r.headers["Content-Length"], r.body), ("3000000", b""))
-        for bad in ["/files/.env", "/files/../app.por", "/files/%2e%2e/app.por", "/files/..%2fapp.por", "/files/link.txt", "/files/sub", "/files/"]:
+        for bad in ["/files/.env", "/files/../app.pooria", "/files/%2e%2e/app.pooria", "/files/..%2fapp.pooria", "/files/link.txt", "/files/sub", "/files/"]:
             self.assertEqual(self.status(f"GET {bad} HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n".encode()), 404, bad)
 
     def test_methods(self):
@@ -424,7 +424,7 @@ class Http(unittest.TestCase):
 
     def test_many_connections(self):
         # beyond the connection limit the server must survive and recover
-        open_ = [socket.create_connection(("127.0.0.1", self.s.port)) for _ in range(600)]
+        open_ = [socket.create_connection(("127.0.0.1", self.s.pooriat)) for _ in range(600)]
         for s in open_:
             s.close()
         self.assertEqual(Client(self.s).get("/q").status, 200)
@@ -436,7 +436,7 @@ class Dashboard(unittest.TestCase):
             app = pathlib.Path(d, "dashboard")
             shutil.copytree(ROOT / "examples/dashboard", app, ignore=shutil.ignore_patterns("*.pdb*", "uploads", ".pooria-web", "dist"))
             env = {"POORIA_WEB_SECRET": "s" * 40}
-            s = Server(["run", "app.por"], app, **env)
+            s = Server(["run", "app.pooria"], app, **env)
             try:
                 c = Client(s)
                 self.assertEqual(c.get("/").headers["Location"], "/login?next=/")
@@ -483,7 +483,7 @@ class Dashboard(unittest.TestCase):
             finally:
                 self.assertEqual(s.stop(), 0)
             # data and sessions survive a restart
-            s = Server(["run", "app.por"], app, **env)
+            s = Server(["run", "app.pooria"], app, **env)
             try:
                 c.s = s
                 self.assertIn("O&#39;Neil", c.get("/").text)
@@ -501,7 +501,7 @@ class Tooling(unittest.TestCase):
         self.d = pathlib.Path(self.tmp.name, "site")
         self.has_wasm = (ROOT / "browser/dist/pooria-web.wasm").exists()
         if not self.has_wasm:
-            (self.d / "client.por").unlink()
+            (self.d / "client.pooria").unlink()
 
     def cli(self, *args, cwd=None, ok=True, **env):
         r = subprocess.run([CLI, *args], cwd=cwd or self.d, env={**CLEAN, **env}, capture_output=True, text=True, timeout=60)
@@ -543,7 +543,7 @@ class Tooling(unittest.TestCase):
         self.assertEqual(before, {p: p.read_bytes() for p in (self.d / "dist").rglob("*") if p.is_file()}, "exports are reproducible")
 
     def test_export_refuses_what_needs_a_server(self):
-        site = self.d / "site.por"
+        site = self.d / "site.pooria"
         site.write_text(site.read_text().replace("  return app.\nend\n", """  WebApp.get(app, "/private", function(c as Context) as Any
     return to_text(WebApp.session_get(c, "x")).
   end).
@@ -579,32 +579,32 @@ end
             css = self.d / "public/app.css"
             css.write_text(css.read_text() + "p{}")
             self.assertEqual(json.loads(w.recv()[1]), {"css": True})
-            site = self.d / "site.por"
+            site = self.d / "site.pooria"
             good = site.read_text()
             site.write_text(good + "\nbroken broken\n")
-            self.assertIn("site.por", json.loads(w.recv()[1])["error"])
+            self.assertIn("site.pooria", json.loads(w.recv()[1])["error"])
             self.assertIn("It works", c.get("/").text)
             site.write_text(good.replace("It works", "It changed"))
             until(lambda: "It changed" in c.get("/").text, "reload")
             self.assertNotEqual(json.loads(WebSocket(s, "/_pw/live").recv()[1])["boot"], boot)
         finally:
             self.assertEqual(s.stop(), 0)
-        self.assertNotEqual(socket.socket().connect_ex(("127.0.0.1", s.port)), 0, "no server is left behind")
+        self.assertNotEqual(socket.socket().connect_ex(("127.0.0.1", s.pooriat)), 0, "no server is left behind")
 
     def test_dev_server_shows_the_first_error(self):
-        (self.d / "app.por").write_text("nonsense here\n")
+        (self.d / "app.pooria").write_text("nonsense here\n")
         s = Server(["dev"], self.d)
         try:
             time.sleep(0.5)
             r = Client(s).get("/")
             self.assertEqual(r.status, 500)
-            self.assertIn("app.por:1", r.text)
+            self.assertIn("app.pooria:1", r.text)
         finally:
             s.stop()
 
     def test_language_commands_pass_through(self):
-        (self.d / "x.por").write_text('print("hi").\n')
-        self.cli("build", "x.por", "-o", "x.pbc")
+        (self.d / "x.pooria").write_text('print("hi").\n')
+        self.cli("build", "x.pooria", "-o", "x.pbc")
         self.assertEqual(self.cli("run", "x.pbc"), "hi\n")
 
 
@@ -616,9 +616,9 @@ class Documentation(unittest.TestCase):
             for block in re.findall(r"^```pooria\n(.*?)^```", doc.read_text("utf-8"), re.S | re.M):
                 count += 1
                 with self.subTest(doc.name, block=count), tempfile.TemporaryDirectory() as d:
-                    pathlib.Path(d, "app.por").write_text(block, "utf-8")
+                    pathlib.Path(d, "app.pooria").write_text(block, "utf-8")
                     command = "check" if "use Browser." in block else "run"
-                    r = subprocess.run([CLI, command, "app.por"], cwd=d, env={**CLEAN, "POORIA_WEB_ROUTES": "1"}, capture_output=True, text=True, timeout=30)
+                    r = subprocess.run([CLI, command, "app.pooria"], cwd=d, env={**CLEAN, "POORIA_WEB_ROUTES": "1"}, capture_output=True, text=True, timeout=30)
                     self.assertEqual(r.returncode, 0, block + r.stdout + r.stderr)
         self.assertGreater(count, 10)
 
@@ -632,7 +632,7 @@ class Documentation(unittest.TestCase):
 class Examples(unittest.TestCase):
     def test_each_example(self):
         for d in sorted((ROOT / "examples").iterdir()):
-            if (d / "app.por").exists():
+            if (d / "app.pooria").exists():
                 with self.subTest(d.name):
                     r = subprocess.run([CLI, "test"], cwd=d, env=CLEAN, capture_output=True, text=True, timeout=60)
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

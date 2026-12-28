@@ -1,6 +1,6 @@
 # Browser programs
 
-If a project has a `client.por`, `dev`, `build` and `export` compile it with the
+If a project has a `client.pooria`, `dev`, `build` and `export` compile it with the
 ordinary POORIA compiler. The page then loads the POORIA virtual machine,
 compiled to WebAssembly, and runs the program there. Nothing is translated to
 JavaScript.
@@ -11,7 +11,7 @@ An island is a part of a page that the server renders and the browser then takes
 over. Put the view in a component both sides use:
 
 ```
-# components/Counter.por
+# components/Counter.pooria
 use Html.
 
 function view(count as Int, on_click as Any) as Node
@@ -25,7 +25,7 @@ On the server, add `WebApp.client(app)` to the document's head, and place it:
 Html.island("counter", {"start": 0}, Counter.view(0, nil))
 ```
 
-In `client.por`, give the island its behaviour. The function gets the properties
+In `client.pooria`, give the island its behaviour. The function gets the properties
 and returns a view, which runs again whenever a signal it reads changes:
 
 ```

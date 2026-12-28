@@ -31,17 +31,17 @@ fetch $(B)/.fetched: tools/versions.env tools/fetch.sh
 	@touch $(B)/.fetched
 
 # the standard library plus the framework modules, embedded together
-$(O)/stdlib_gen.c: $(B)/.fetched $(wildcard framework/*.por) $(STARTER) tools/embed.py
-	@mkdir -p $(O)/lib && rm -f $(O)/lib/*.por
-	@for f in framework/*.por; do test ! -e $(L)/lib/$$(basename $$f) || { echo "$$f shadows a standard module"; exit 1; }; done
-	cp $(L)/lib/*.por framework/*.por $(O)/lib/
+$(O)/stdlib_gen.c: $(B)/.fetched $(wildcard framework/*.pooria) $(STARTER) tools/embed.py
+	@mkdir -p $(O)/lib && rm -f $(O)/lib/*.pooria
+	@for f in framework/*.pooria; do test ! -e $(L)/lib/$$(basename $$f) || { echo "$$f shadows a standard module"; exit 1; }; done
+	cp $(L)/lib/*.pooria framework/*.pooria $(O)/lib/
 	@# the SQL binding comes from pooria-framework; only its import form differs
-	sed 's/^use "PooriaDBNative"/use PooriaDBNative/' $(F)/framework/PooriaDB.por > $(O)/lib/PooriaDB.por
-	cp $(F)/framework/PooriaDBNative.por $(O)/lib/
-	$(PYTHON) tools/embed.py tree templates/starter $(O)/lib/PwStarter.por
+	sed 's/^use "PooriaDBNative"/use PooriaDBNative/' $(F)/framework/PooriaDB.pooria > $(O)/lib/PooriaDB.pooria
+	cp $(F)/framework/PooriaDBNative.pooria $(O)/lib/
+	$(PYTHON) tools/embed.py tree templates/starter $(O)/lib/PwStarter.pooria
 	$(PYTHON) $(L)/tools/embed.py $(O)/lib $@
 
-$(O)/cli_gen.c: cli/Cli.por tools/embed.py
+$(O)/cli_gen.c: cli/Cli.pooria tools/embed.py
 	@mkdir -p $(O)
 	$(PYTHON) tools/embed.py cli $< $@
 

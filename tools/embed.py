@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Embed files in the binary.
 
-embed.py cli  CLI.por OUT.c       the command line program as a C string
-embed.py tree DIR     OUT.por     a directory of text files as a POORIA module
+embed.py cli  CLI.pooria OUT.c       the command line program as a C string
+embed.py tree DIR     OUT.pooria     a directory of text files as a POORIA module
 """
 import pathlib
 import sys

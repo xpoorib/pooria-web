@@ -21,9 +21,9 @@ New here, and why:
 - `runtime/pw_crypto.c`: SHA, HMAC, scrypt and random tokens, checked against
   Python's `hashlib` in `tests/run.py`.
 - `runtime/pw_sys.c`: starting processes, watching files, safe file lookup.
-- `framework/*.por`: everything that is a decision rather than a mechanism, such
+- `framework/*.pooria`: everything that is a decision rather than a mechanism, such
   as routing, cookies, sessions, CSRF, forms and escaping, is POORIA code.
-- `cli/Cli.por`: the command line, also in POORIA.
+- `cli/Cli.pooria`: the command line, also in POORIA.
 - `browser/`: the same VM as a WebAssembly module, and its JavaScript host.
 
 ## A request
@@ -36,7 +36,7 @@ request is handled at a time; reading and writing do not block each other.
 ## The browser
 
 `pooria-web.wasm` has the bytecode loader, verifier and VM, without the compiler.
-The page fetches `client.pbc`, built from `client.por`, and the program's views
+The page fetches `client.pbc`, built from `client.pooria`, and the program's views
 return trees. `pooria-web.js` applies a tree to the page and queues events for the
 program. It is the same file for every application and has no application logic.
 

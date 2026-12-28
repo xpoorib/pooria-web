@@ -36,7 +36,7 @@ git clone https://github.com/xpoorib/pooria-web && cd pooria-web
 make            # bin/pooria-web
 python3 -m venv .build/zig-0.13.0
 .build/zig-0.13.0/bin/pip install ziglang==0.13.0
-make wasm       # the browser runtime; needed only for client.por
+make wasm       # the browser runtime; needed only for client.pooria
 ```
 
 Windows is not supported natively; use WSL.
@@ -48,11 +48,11 @@ pooria-web new shop && cd shop
 pooria-web dev
 ```
 
-Open http://127.0.0.1:8000 and edit `site.por`. The page reloads when you save;
+Open http://127.0.0.1:8000 and edit `site.pooria`. The page reloads when you save;
 style sheets are replaced without a reload, and a mistake is shown in the page
 while the last working version keeps running.
 
-- `pooria-web test`: run `*_test.por` files
+- `pooria-web test`: run `*_test.pooria` files
 - `pooria-web build`, then `start`: a self-contained production build
 - `pooria-web export --base /repo`: static files for GitHub Pages
 - `pooria-web routes`: list what the application serves

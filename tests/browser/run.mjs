@@ -37,7 +37,7 @@ const adopted = document.querySelector('[data-pw-island] button');
 const $ = (s) => document.querySelector(s);
 
 const t0 = performance.now();
-const app = await start({ program: compile('client_program.por'), wasm, window, onError: (m) => errors.push(m) });
+const app = await start({ program: compile('client_program.pooria'), wasm, window, onError: (m) => errors.push(m) });
 console.log = log;
 const booted = performance.now() - t0;
 assert.deepEqual(errors, []);

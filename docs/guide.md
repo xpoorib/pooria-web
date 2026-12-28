@@ -1,6 +1,6 @@
 # Application guide
 
-Complete programs on this page can be saved as `app.por` and run with
+Complete programs on this page can be saved as `app.pooria` and run with
 `pooria-web dev`.
 
 ## Routes and responses
@@ -374,12 +374,12 @@ let r be WebApp.request(build(), "GET", "/", {}, "").
 assert(r.status == 200 and Strings.contains(r.body, "works"), "the home page answers").
 ```
 
-Name files `*_test.por` and run `pooria-web test`.
+Name files `*_test.pooria` and run `pooria-web test`.
 
 ## Options
 
 `WebApp.create` takes `secret`, `host`, `port`, `base`, `csp`, `secure_cookies`,
 `trust_proxy`, `allowed_hosts`, `session_ttl_ms`, `csrf`, `max_body`,
 `max_header`, `max_message`, `request_timeout_ms` and `idle_timeout_ms`. The
-comments in `framework/WebApp.por` give the defaults. That file and its
+comments in `framework/WebApp.pooria` give the defaults. That file and its
 neighbours are the full reference: every public function has a comment.
