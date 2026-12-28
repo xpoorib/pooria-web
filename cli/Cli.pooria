@@ -12,17 +12,17 @@ use IO.
 fix HELP as Text be "pooria-web - the full-stack web framework for POORIA\n
 Usage: pooria-web COMMAND [options]\n
   new NAME              create a project
-  dev [app.por]         development server with live reload
-  build [app.por]       production build in dist/  (--out DIR)
+  dev [app.pooria]         development server with live reload
+  build [app.pooria]       production build in dist/  (--out DIR)
   start [DIR]           run a production build (default dist/)
-  export [app.por]      static site in dist/  (--out DIR, --base /PATH)
-  routes [app.por]      list routes, sockets and file mounts
+  export [app.pooria]      static site in dist/  (--out DIR, --base /PATH)
+  routes [app.pooria]      list routes, sockets and file mounts
   doctor                check the installation, print a fresh secret
   version, help\n
 Options for dev and start:
   --port N              default 8000 (or PORT)
   --host ADDRESS        default 127.0.0.1 (or HOST)\n
-All other commands (run, check, test, fmt, build FILE.por -o FILE.pbc ...)
+All other commands (run, check, test, fmt, build FILE.pooria -o FILE.pbc ...)
 are the POORIA language's own; see pooria-web run --help.
 ".
 
@@ -81,7 +81,7 @@ function again(args as List[Any], env as Map[Any, Any], log as Text) as Int
 end
 
 function app_file() as Text
-  let path as Text be word(1, "app.por").
+  let path as Text be word(1, "app.pooria").
   if not Files.exists(path) then
     fail("no " + path + " here. Create a project with: pooria-web new NAME").
   end
@@ -102,19 +102,19 @@ function browser_files() as Text
   return "".
 end
 
-# Compile client.por, if the project has one. Returns "" or the errors.
+# Compile client.pooria, if the project has one. Returns "" or the errors.
 function build_client() as Text
-  if not Files.exists("client.por") then
+  if not Files.exists("client.pooria") then
     return "".
   end
   let files as Text be browser_files().
   if files == "" then
-    return "client.por needs the browser runtime (pooria-web.wasm), which is missing from this installation. Run `make wasm` or install a release archive.".
+    return "client.pooria needs the browser runtime (pooria-web.wasm), which is missing from this installation. Run `make wasm` or install a release archive.".
   end
   let dir as Text be WORK + "/client".
   PwNative.pw_mkdirs(dir).
   let log as Text be WORK + "/client.log".
-  if again(["build", "client.por", "-o", dir + "/client.pbc.new"], {}, log) != 0 then
+  if again(["build", "client.pooria", "-o", dir + "/client.pbc.new"], {}, log) != 0 then
     return Files.read(log).
   end
   Files.move(dir + "/client.pbc.new", dir + "/client.pbc").
@@ -185,11 +185,11 @@ function dev() as Void
   let working as Bool be false.
   let seen as Text be "".
   while not PwNative.pw_stop_requested() do
-    let now as Text be PwNative.pw_fingerprint(["."], ".por").
+    let now as Text be PwNative.pw_fingerprint(["."], ".pooria").
     if now != seen then
       # wait for the editor to finish writing
       Time.sleep(60).
-      set seen to PwNative.pw_fingerprint(["."], ".por").
+      set seen to PwNative.pw_fingerprint(["."], ".pooria").
       let started as Int be Time.now().
       let problem as Text be check_app(path).
       if problem == "" then
@@ -282,7 +282,7 @@ function build() as Void
       copy_dir(to_text(name), out + "/" + to_text(name)).
     end
   end
-  if Files.exists("client.por") then
+  if Files.exists("client.pooria") then
     copy_dir(WORK + "/client", out + "/" + WORK + "/client").
   end
   Files.copy(self(), out + "/pooria-web").
@@ -345,7 +345,7 @@ function doctor() as Void
   print("binary     " + self()).
   let files as Text be browser_files().
   if files == "" then
-    print("browser    missing: client.por programs cannot be built").
+    print("browser    missing: client.pooria programs cannot be built").
   else
     print("browser    " + files).
   end

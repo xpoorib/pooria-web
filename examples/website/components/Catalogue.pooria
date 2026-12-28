@@ -1,4 +1,4 @@
-# The tool list. The server renders it into the page, and client.por renders
+# The tool list. The server renders it into the page, and client.pooria renders
 # the same function again in the browser whenever the filters change.
 use Html.
 use Strings.

@@ -1,4 +1,4 @@
-# One component, used by the server (site.por) and the browser (client.por).
+# One component, used by the server (site.pooria) and the browser (client.pooria).
 use Html.
 
 function view(count as Int, on_click as Any) as Node

@@ -263,7 +263,7 @@ end
 
 let client_warned as Bool be false.
 
-# Load the browser program (client.por). Put the result in the page's <head>.
+# Load the browser program (client.pooria). Put the result in the page's <head>.
 # `dev`, `build` and `export` compile it; see docs/client.md.
 function client(app as App) as Node
   let dir as Text be client_dir().
@@ -271,7 +271,7 @@ function client(app as App) as Node
     # `run` and `test` do not compile it; the page still works without it
     if not client_warned then
       set client_warned to true.
-      log("client.por is not compiled, leaving it out: dev, build and export compile it").
+      log("client.pooria is not compiled, leaving it out: dev, build and export compile it").
     end
     return Html.fragment([]).
   end
