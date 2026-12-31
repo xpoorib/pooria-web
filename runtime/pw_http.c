@@ -53,6 +53,7 @@ typedef struct {
   int upgrade;             /* a valid WebSocket handshake was requested */
   char ws_key[32];
   char boundary[72];       /* multipart boundary, "" when not multipart */
+  int boundary_ok;         /* boundary extracted and usable ("?" alone is valid) */
 
   Bytes out;
   size_t out_off;
@@ -216,10 +217,10 @@ static void start_writing(Conn *c) {
 
 /* Transport-level failure: answer without involving the application. */
 static void reject(Conn *c, int status) {
-  char tail[160];
+  char tail[256];
   begin_response(c, status);
   int n = snprintf(tail, sizeof tail,
-                   "Content-Type: text/plain; charset=utf-8\r\nContent-Length: %zu\r\n"
+                   "Content-Type: text/plain; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nContent-Length: %zu\r\n"
                    "Connection: close\r\n\r\n%s", strlen(reason(status)), reason(status));
   bytes_put(&c->out, tail, (size_t)n);
   c->keep = 0;
@@ -311,6 +312,7 @@ static int parse_head(const char *p, size_t n) {
 
 static void find_boundary(Conn *c, const Hdr *ct) {
   c->boundary[0] = 0;
+  c->boundary_ok = 0;
   static const char want[] = "multipart/form-data";
   if (!ct || ct->nvalue < sizeof want - 1 || strncasecmp(ct->value, want, sizeof want - 1)) return;
   strcpy(c->boundary, "?"); /* multipart, but unusable unless replaced below */
@@ -327,7 +329,7 @@ static void find_boundary(Conn *c, const Hdr *ct) {
     while (p < end && (quoted ? *p != '"' : (*p != ';' && *p != ' '))) p++;
     if (match) {
       size_t len = (size_t)(p - v);
-      if (len >= 1 && len <= 70) { memcpy(c->boundary, v, len); c->boundary[len] = 0; }
+      if (len >= 1 && len <= 70) { memcpy(c->boundary, v, len); c->boundary[len] = 0; c->boundary_ok = 1; }
       return;
     }
     if (quoted && p < end) p++;
@@ -365,13 +367,16 @@ static int request_ready(Conn *c) {
       uint64_t v = 0;
       for (size_t i = 0; i < cl->nvalue; i++) {
         if (cl->value[i] < '0' || cl->value[i] > '9') { reject(c, 400); return 0; }
-        if (v <= UINT64_MAX / 100) v = v * 10 + (uint64_t)(cl->value[i] - '0');
+        uint64_t d = (uint64_t)(cl->value[i] - '0');
+        if (v > (UINT64_MAX - d) / 10) v = UINT64_MAX; /* saturate: still above max_body, so 413 */
+        else v = v * 10 + d;
       }
       if (v > (uint64_t)S.max_body) { reject(c, 413); return 0; }
       c->body_len = (size_t)v;
     }
     const Hdr *conn = hdr_get("connection");
-    c->keep = req_minor == 1 && !hdr_has_word(conn, "close") && !S.stopping;
+    c->keep = !S.stopping && !hdr_has_word(conn, "close") &&
+              (req_minor == 1 || hdr_has_word(conn, "keep-alive"));
     c->is_head = n_method == 4 && memcmp(req_method, "HEAD", 4) == 0;
     find_boundary(c, hdr_get("content-type"));
     const Hdr *key = hdr_get("sec-websocket-key"), *ver = hdr_get("sec-websocket-version");
@@ -920,6 +925,7 @@ static Value n_respond_file(VM *vm, Value *args, int argc) {
   Str *path;
   int status;
   if (!pw_arg_cstr(vm, args, argc, 3, "pw_respond_file", &path)) return val_nil();
+  if (!awaiting(vm, args, argc, "pw_respond_file")) return val_nil();
   int fd = open(path->bytes, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
   struct stat st;
   if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
@@ -1026,7 +1032,7 @@ static Value n_multipart(VM *vm, Value *args, int argc) {
   vm_push(vm, val_obj(out));
   Bytes name = {0}, file = {0};
   const char *why = NULL;
-  if (!c->boundary[0] || (c->boundary[0] == '?' && !c->boundary[1])) { why = "missing boundary"; goto done; }
+  if (!c->boundary_ok) { why = "missing boundary"; goto done; }
   if (c->body_len < (size_t)dn || memcmp(p, delim + 2, (size_t)dn - 2) != 0) { why = "no opening boundary"; goto done; }
   p += dn - 2;
   for (int count = 0;; count++) {

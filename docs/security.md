@@ -4,7 +4,9 @@
 
 - **Output**: text and attributes are escaped in `Html`, `Views` and `Markdown`.
   Addresses with a scheme that runs code are replaced. Inline event handlers and
-  script text are refused.
+  script text are refused. A template interpolation used as an *unquoted*
+  attribute value (`href={{x}}`) is refused at parse time, since escaping
+  cannot make a value safe there.
 - **Headers**: a Content-Security-Policy that allows only your own origin,
   `X-Content-Type-Options`, frame protection and a referrer policy. Control
   characters in a header value are an error, so responses cannot be split.
@@ -16,12 +18,18 @@
   token tied to the visitor. JSON requests, and requests with an `Authorization`
   header, do not need the token, since another site cannot send them without
   permission.
-- **Sessions**: ids are random, stored as hashes, and replaced at sign-in.
-- **Passwords**: scrypt with N=32768, r=8, p=3 and a random salt.
+- **Sessions**: ids are random, stored as hashes, and replaced at sign-in. An
+  id a visitor arrives with is honoured only if the server issued it and it is
+  still stored; a planted id is never adopted.
+- **Passwords**: scrypt with N=32768, r=8, p=3 and a random salt. A malformed
+  stored hash (corrupt parameters or fields) fails the check instead of
+  raising, so it cannot crash the sign-in route.
 - **Limits**: 16 KiB of headers, 1 MiB of body, 15 seconds to send a request, 512
   connections, 64 KiB per WebSocket message.
 - **Parsing**: ambiguous request framing is refused rather than guessed. Request
-  bodies with `Transfer-Encoding` get 501.
+  bodies with `Transfer-Encoding` get 501. Bodies are bounded by `max_body`
+  (1 MiB by default), header blocks by `max_header` (16 KiB), and JSON nesting
+  by the upstream parser's limit (65 levels, then 400).
 - **Files**: static files cannot be reached outside their folder, through links
   or through dotfiles.
 - **Errors**: visitors see a general message in production; details go to the log.

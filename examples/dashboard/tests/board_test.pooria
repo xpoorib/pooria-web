@@ -2,8 +2,8 @@
 use WebApp.
 use Files.
 use Strings.
-use "../board".
-use "../components/Jobs".
+use "../board.pooria".
+use "../components/Jobs.pooria".
 
 let dir as Text be Files.temp_dir().
 let app be board.build(Files.join(dir, "test.pdb")).

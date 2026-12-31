@@ -2,7 +2,7 @@
 use Browser.
 use State.
 use Conversion.
-use "components/Counter".
+use "components/Counter.pooria".
 
 Browser.island("counter", function(props as Map[Any, Any]) as Func
   let count be State.signal(props["start"]).

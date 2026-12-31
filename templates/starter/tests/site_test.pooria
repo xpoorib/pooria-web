@@ -1,7 +1,7 @@
 # pooria-web test
 use WebApp.
 use Strings.
-use "../site".
+use "../site.pooria".
 
 let app be site.build().
 

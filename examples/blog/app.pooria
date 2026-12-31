@@ -1,4 +1,4 @@
 use WebApp.
-use "blog".
+use "blog.pooria".
 
 WebApp.run(blog.build()).

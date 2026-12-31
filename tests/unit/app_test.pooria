@@ -7,6 +7,9 @@ use Database.
 use PooriaDB.
 use Files.
 use Auth.
+use Encoding.
+use Binary.
+use PwNative.
 
 let app be WebApp.create({"secret": "0123456789012345678901234567890123456789"}).
 let order as List[Any] be [].
@@ -120,3 +123,48 @@ for i from 1 to 5 do
   end
 end
 assert(allowed <= 1, "after the boundary: " + to_text(allowed)).
+
+# Malformed stored password hashes are failed checks, not exceptions.
+for bad_hash in ["", "garbage", "scrypt$abc$8$3$ab$cd", "scrypt$999999999$8$3$abababababababababababababababab$abab", "scrypt$32768$8$3$zz$abab"] do
+  assert(not Auth.verify_password("x", to_text(bad_hash)), "malformed hash is refused, not raised: " + to_text(bad_hash)).
+end
+
+# A correctly signed token whose payload has no expiry is refused, not a 500.
+let unsigned_body as Text be Strings.replace(Strings.replace(Encoding.base64_encode(Binary.str_bytes("{\"claims\":{\"id\":7}}")), "+", "-"), "/", "_").
+let forged as Text be unsigned_body + "." + PwNative.pw_hmac_sha256("0123456789012345678901234567890123456789", "token:" + unsigned_body).
+assert(get("/claims", {"authorization": "Bearer " + forged}).status == 401, "a signed token without exp is refused").
+
+# A hand-raised malformed abort, and an out-of-range abort status, are
+# logged programming errors answered with a generic 500.
+WebApp.get(app, "/bad-abort", function(c as Context) as Any
+  raise "pw-abort:xyz".
+  return nil.
+end).
+let bad_abort be get("/bad-abort", {}).
+assert(bad_abort.status == 500 and not Strings.contains(bad_abort.body, "xyz"), "a malformed abort stays a generic 500").
+WebApp.get(app, "/bad-status", function(c as Context) as Any
+  WebApp.abort(999, "oops").
+  return nil.
+end).
+let bad_status be get("/bad-status", {}).
+assert(bad_status.status == 500 and not Strings.contains(bad_status.body, "oops"), "abort status is checked").
+
+# every(0) would spin the event loop, so it is refused at registration.
+let every_failed as Bool be false.
+attempt
+  WebApp.every(0, function() as Void
+    return.
+  end).
+rescue e as Error
+  set every_failed to true.
+end
+assert(every_failed, "every(0) is refused").
+
+# allowed_hosts compares case-insensitively on both sides.
+let hosted be WebApp.create({"secret": "0123456789012345678901234567890123456789", "allowed_hosts": ["Example.Test"]}).
+WebApp.get(hosted, "/", function(c as Context) as Any
+  return "ok".
+end).
+assert(WebApp.request(hosted, "GET", "/", {"host": "example.test"}, "").status == 200, "host names ignore case").
+assert(WebApp.request(hosted, "GET", "/", {"host": "EXAMPLE.TEST"}, "").status == 200, "host header case is ignored").
+assert(WebApp.request(hosted, "GET", "/", {"host": "other.test"}, "").status == 400, "an unlisted host is refused").

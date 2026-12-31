@@ -1,6 +1,6 @@
 use WebApp.
 use Html.
-use "components/Counter".
+use "components/Counter.pooria".
 
 function page(app as App, title as Text, body as List[Any]) as Node
   return Html.document(title, [Html.stylesheet(WebApp.asset(app, "/assets/app.css")), WebApp.client(app)], [

@@ -297,6 +297,7 @@ class Http(unittest.TestCase):
             ("large header", b"GET / HTTP/1.1\r\nHost: a\r\nX: " + b"a" * 20000 + b"\r\n\r\n", 431),
             ("large body", b"POST /json HTTP/1.1\r\nHost: a\r\nContent-Length: 100001\r\n\r\n", 413),
             ("huge length", b"POST /json HTTP/1.1\r\nHost: a\r\nContent-Length: 99999999999999999999999\r\n\r\n", (400, 413)),
+            ("length wraps at 2^64", b"POST /json HTTP/1.1\r\nHost: a\r\nContent-Length: 18446744073709551616\r\n\r\n[]", 413),
             ("not http", b"\x16\x03\x01\x02\x00\x01\x00\x01\xfc\r\n\r\n", 400),
         ]:
             with self.subTest(name):
@@ -313,6 +314,79 @@ class Http(unittest.TestCase):
         one = b"GET /q?n=%d HTTP/1.1\r\nHost: a\r\n%s\r\n"
         out = self.s.raw(one % (1, b"") + one % (2, b"") + one % (3, b"Connection: close\r\n"))
         self.assertEqual(re.findall(rb'\{"n":"(\d)"\}', out), [b"1", b"2", b"3"])
+
+    def test_expect_100_continue(self):
+        with socket.create_connection(("127.0.0.1", self.s.pooriat), timeout=10) as s:
+            head = (b"POST /json HTTP/1.1\r\nHost: a\r\nContent-Type: application/json\r\n"
+                    b"Content-Length: 3\r\nExpect: 100-continue\r\n\r\n")
+            s.sendall(head)
+            interim = b""
+            while b"\r\n\r\n" not in interim:
+                interim += s.recv(4096)
+            self.assertTrue(interim.startswith(b"HTTP/1.1 100 Continue"), interim[:40])
+            s.sendall(b"[1]")
+            out = b""
+            s.settimeout(10)
+            while b"\r\n\r\n" not in out or len(out) < interim.find(b"\r\n\r\n") + 4 + 3:
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                out += chunk
+            self.assertIn(b"200 OK", out)
+            self.assertTrue(out.rstrip().endswith(b"[1]"), out[-40:])
+
+    def test_http10_keep_alive(self):
+        one = b"GET /q?n=%d HTTP/1.0\r\nHost: a\r\n%s\r\n"
+        out = self.s.raw(one % (1, b"Connection: keep-alive\r\n") + one % (2, b""))
+        self.assertEqual(re.findall(rb'\{"n":"(\d)"\}', out), [b"1", b"2"])
+        self.assertIn(b"Connection: keep-alive", out)
+
+    def test_head_options_and_unknown_methods(self):
+        c = Client(self.s)
+        full = c.get("/q?n=1")
+        head = c.request("HEAD", "/q?n=1")
+        self.assertEqual(head.status, 200)
+        self.assertEqual(head.body, b"")
+        self.assertEqual(head.headers["Content-Length"], full.headers["Content-Length"])
+        options = c.request("OPTIONS", "/q")
+        self.assertEqual((options.status, options.headers["Allow"]), (204, "GET, HEAD"))
+        weird = c.request("FOO", "/q")
+        self.assertEqual((weird.status, weird.headers["Allow"]), (405, "GET, HEAD"))
+        self.assertEqual(c.request("FOO", "/missing").status, 404)
+
+    def test_transport_rejects_carry_security_headers(self):
+        out = self.s.raw(b"GET / HTTP/1.1\r\n\r\n")
+        self.assertIn(b"400 Bad Request", out)
+        self.assertIn(b"X-Content-Type-Options: nosniff", out)
+
+    def test_multipart_question_mark_boundary(self):
+        # a one-character boundary of "?" used to collide with the transport's
+        # internal "missing boundary" sentinel and was refused as malformed
+        c = Client(self.s)
+        m = c.token("/")
+        body = (b'--?\r\nContent-Disposition: form-data; name="_csrf"\r\n\r\n' + (m.group(1) or m.group(2)).encode() +
+                b'\r\n--?\r\nContent-Disposition: form-data; name="note"\r\n\r\nhello\r\n--?--\r\n')
+        r = c.request("POST", "/echo", body, {"Content-Type": "multipart/form-data; boundary=?"})
+        self.assertEqual(r.status, 200)
+        self.assertEqual(json.loads(r.text)["note"], "hello")
+
+    def test_websocket_binary_and_rsv_frames_are_refused(self):
+        with self.subTest("binary frame"):
+            w = WebSocket(self.s, "/ws")
+            w.frame(2, b"x")
+            op, data = w.recv()
+            self.assertEqual((op, struct.unpack(">H", data[:2])[0]), (8, 1003))
+        with self.subTest("reserved bits set"):
+            w = WebSocket(self.s, "/ws")
+            key = os.urandom(4)
+            w.s.sendall(bytes([0xC1, 0x81]) + key + bytes([ord("x") ^ key[0]]))
+            op, data = w.recv()
+            self.assertEqual((op, struct.unpack(">H", data[:2])[0]), (8, 1002))
+
+    def test_websocket_wrong_version_is_not_an_upgrade(self):
+        out = self.s.raw(b"GET /ws HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade, close\r\n"
+                         b"Sec-WebSocket-Version: 12\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+        self.assertTrue(out.startswith(b"HTTP/1.1 404"), out[:40])
 
     def test_response_splitting(self):
         r = Client(self.s).get("/split?v=a%0d%0aSet-Cookie:%20x=y")
@@ -429,6 +503,103 @@ class Http(unittest.TestCase):
             s.close()
         self.assertEqual(Client(self.s).get("/q").status, 200)
 
+
+
+HARDENING_APP = """
+use WebApp.
+
+let app be WebApp.create({"secret": "0123456789012345678901234567890123456789", "allowed_hosts": ["Example.Test"]}).
+WebApp.get(app, "/", function(c as Context) as Any
+  return "ok".
+end).
+WebApp.get(app, "/set", function(c as Context) as Any
+  WebApp.session_put(c, "who", "ines").
+  return "ok".
+end).
+WebApp.get(app, "/whoami", function(c as Context) as Any
+  let who as Any be WebApp.session_get(c, "who").
+  if who == nil then
+    return "anon".
+  end
+  return to_text(who).
+end).
+WebApp.get(app, "/bad-abort", function(c as Context) as Any
+  raise "pw-abort:xyz".
+  return nil.
+end).
+WebApp.get(app, "/bad-status", function(c as Context) as Any
+  WebApp.abort(999, "oops").
+  return nil.
+end).
+WebApp.post(app, "/json", function(c as Context) as Any
+  return WebApp.read_json(c).
+end).
+WebApp.run(app).
+"""
+
+
+class Hardening(unittest.TestCase):
+    """Real-HTTP checks for the framework hardening (allowed_hosts, the
+    abort/failure path, session-id adoption, JSON depth)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = pathlib.Path(cls.dir.name)
+        (d / "app.pooria").write_text(HARDENING_APP, "utf-8")
+        cls.s = Server(["run", "app.pooria"], d)
+
+    @classmethod
+    def tearDownClass(cls):
+        code = cls.s.stop()
+        cls.dir.cleanup()
+        assert code == 0, code
+
+    def req(self, method, path, host="example.test", cookie=None, body=None, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.s.pooriat, timeout=30)
+        h = {"Host": host, **(headers or {})}
+        if cookie:
+            h["Cookie"] = cookie
+        c.request(method, path, body, h)
+        r = c.getresponse()
+        r.body = r.read()
+        r.text = r.body.decode("utf-8", "replace")
+        c.close()
+        return r
+
+    def test_allowed_hosts_ignore_case(self):
+        self.assertEqual(self.req("GET", "/").status, 200)
+        self.assertEqual(self.req("GET", "/", host="EXAMPLE.TEST").status, 200)
+        r = self.req("GET", "/", host="other.test")
+        self.assertEqual(r.status, 400)
+        self.assertIn("Unknown host", r.text)
+
+    def test_bad_aborts_are_generic_500s_and_the_server_survives(self):
+        r = self.req("GET", "/bad-abort")
+        self.assertEqual(r.status, 500)
+        self.assertNotIn("xyz", r.text)
+        self.assertNotIn("pw-abort", r.text)
+        self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
+        r = self.req("GET", "/bad-status")
+        self.assertEqual(r.status, 500)
+        self.assertNotIn("oops", r.text)
+        self.assertEqual(self.req("GET", "/").status, 200)
+
+    def test_deeply_nested_json_is_400_not_a_crash(self):
+        deep = "[" * 200 + "]" * 200
+        body = self.req("POST", "/json", body=deep, headers={"Content-Type": "application/json"})
+        self.assertEqual(body.status, 400)
+        ok = self.req("POST", "/json", body="[[1]]", headers={"Content-Type": "application/json"})
+        self.assertEqual(ok.text, "[[1]]")
+
+    def test_a_planted_session_id_is_not_adopted(self):
+        planted = "a" * 64
+        r = self.req("GET", "/set", cookie=f"__Host-pw_session={planted}")
+        self.assertEqual(r.status, 200)
+        issued = r.headers["Set-Cookie"].split(";")[0].split("=", 1)[1]
+        self.assertNotEqual(issued, planted)
+        self.assertEqual(self.req("GET", "/whoami", cookie=f"__Host-pw_session={issued}").text, "ines")
+        self.assertEqual(self.req("GET", "/whoami", cookie=f"__Host-pw_session={planted}").text, "anon")
 
 class Dashboard(unittest.TestCase):
     def test_the_whole_application(self):

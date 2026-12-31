@@ -352,6 +352,9 @@ end
 
 # Stop handling this request with an HTTP error the client may see.
 function abort(status as Int, message as Text) as Void
+  if status < 400 or status > 599 then
+    raise "WebApp: abort status must be between 400 and 599, got " + to_text(status).
+  end
   raise ABORT + to_text(status) + ":" + message.
 end
 
@@ -884,7 +887,18 @@ function failure(c as Context, e as Error) as Response
   if Strings.starts_with(e.message, ABORT) then
     let rest as Text be Strings.slice(e.message, Strings.length(ABORT), Strings.length(e.message)).
     let at as Int be Strings.find(rest, ":").
-    return error_response(c, to_int(Strings.slice(rest, 0, at)), Strings.slice(rest, at + 1, Strings.length(rest))).
+    let digits as Text be "".
+    if at > 0 then
+      set digits to Strings.slice(rest, 0, at).
+    end
+    if Router.digits(digits) then
+      let status as Int be to_int(digits).
+      if status >= 400 and status <= 599 then
+        return error_response(c, status, Strings.slice(rest, at + 1, Strings.length(rest))).
+      end
+    end
+    log("error in " + c.method + " " + c.path + ": malformed abort '" + e.message + "'").
+    return error_response(c, 500, "The server could not complete this request.").
   end
   if e.kind == "input" then
     # the runtime could not decode what the client sent
@@ -1008,8 +1022,17 @@ function handle(c as Context) as Response
   let r be Response { status: 500, headers: [], body: "", file: "" }.
   attempt
     let hosts as List[Any] be Conversion.expect_list(option(c.app.options, "allowed_hosts", [])).
-    if len(hosts) > 0 and not c.exporting and not Collections.contains(hosts, Strings.lower(header(c, "host"))) then
-      abort(400, "Unknown host").
+    if len(hosts) > 0 and not c.exporting then
+      let host as Text be Strings.lower(header(c, "host")).
+      let known as Bool be false.
+      for allowed in hosts do
+        if Strings.lower(to_text(allowed)) == host then
+          set known to true.
+        end
+      end
+      if not known then
+        abort(400, "Unknown host").
+      end
     end
     set r to run_layers(c, c.app.middleware, 0, guarded_route).
   rescue e as Error
@@ -1340,6 +1363,9 @@ end
 let timers as List[Any] be [].
 # Call `job` about every `ms` milliseconds while the server is running.
 function every(ms as Int, job as Func) as Void
+  if ms < 1 then
+    raise "WebApp.every: the interval must be at least 1 millisecond".
+  end
   Collections.push(timers, {"ms": ms, "next": Time.now() + ms, "job": job}).
 end
 function run_timers() as Int

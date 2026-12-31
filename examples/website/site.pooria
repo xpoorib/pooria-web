@@ -7,7 +7,7 @@ use Files.
 use JSON.
 use Collections.
 use Conversion.
-use "components/Catalogue".
+use "components/Catalogue.pooria".
 
 function link(c as Context, href as Text, label as Text) as Node
   let attrs as Map[Any, Any] be {"href": href}.

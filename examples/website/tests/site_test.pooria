@@ -1,7 +1,7 @@
 use WebApp.
 use Strings.
-use "../site".
-use "../components/Catalogue".
+use "../site.pooria".
+use "../components/Catalogue.pooria".
 
 let app be site.build().
 function get(path as Text) as Response

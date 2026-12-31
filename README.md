@@ -97,6 +97,11 @@ Run one with `cd examples/blog && pooria-web dev`.
 - The server is one process with one thread. A slow handler delays every other
   request, and an application cannot be spread over several processes.
 - It speaks HTTP/1.1 without TLS. In production put a TLS proxy in front.
+- Request bodies are framed by `Content-Length` (chunked requests get 501);
+  responses always carry an exact length. There are no range requests.
+  Which HTTP, routing, session and WebSocket capabilities are implemented
+  and tested — and which upstream repository provides what — is spelled out
+  in [docs/architecture.md](docs/architecture.md).
 - PooriaDB calls itself experimental: one process per file, and durability
   after power loss is not established. Keep backups.
 - This is version 0.1. APIs may change before 1.0.

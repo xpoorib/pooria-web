@@ -1,7 +1,7 @@
 # Run from the blog directory: pooria-web test
 use WebApp.
 use Strings.
-use "../blog".
+use "../blog.pooria".
 
 let app be blog.build().
 let home be WebApp.request(app, "GET", "/", {}, "").
