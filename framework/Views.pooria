@@ -7,8 +7,9 @@
 #   {{> partials/nav}}               another template
 #   {{! comment }}
 #
-# Values belong in element content or quoted attributes. Templates refuse
-# values inside <script> and <style>; use Html.data for those.
+# Values belong in element content or quoted attributes; an interpolation
+# used as an unquoted attribute value (href={{x}}) is refused. Templates
+# also refuse values inside <script> and <style>; use Html.data for those.
 
 use Strings.
 use Collections.
@@ -34,6 +35,27 @@ function url_attribute(before as Text) as Bool
     end
   end
   return false.
+end
+
+function unquoted_attribute(before as Text) as Bool
+  let t as Text be Strings.trim(before).
+  if not Strings.ends_with(t, "=") then
+    return false.
+  end
+  let last_lt as Int be -1.
+  let last_gt as Int be -1.
+  let i as Int be 0.
+  while i < Strings.length(t) do
+    let ch as Text be Strings.slice(t, i, i + 1).
+    if ch == "<" then
+      set last_lt to i.
+    end
+    if ch == ">" then
+      set last_gt to i.
+    end
+    set i to i + 1.
+  end
+  return last_lt > last_gt.
 end
 
 function raw_context(before as Text) as Bool
@@ -83,8 +105,14 @@ function parse(source as Text, name as Text) as List[Any]
       else if Strings.starts_with(tag, ">") then
         Collections.push(target, part("include", Strings.trim(Strings.slice(tag, 1, Strings.length(tag))))).
       else if Strings.starts_with(tag, "&") then
+        if unquoted_attribute(before) then
+          raise "template " + name + ": '{{" + tag + "}}' is an unquoted attribute value; quote it, like href=\"{{...}}\"".
+        end
         Collections.push(target, part("node", Strings.trim(Strings.slice(tag, 1, Strings.length(tag))))).
       else if not Strings.starts_with(tag, "!") then
+        if unquoted_attribute(before) then
+          raise "template " + name + ": '{{" + tag + "}}' is an unquoted attribute value; quote it, like href=\"{{...}}\"".
+        end
         if raw_context(before) then
           raise "template " + name + ": {{" + tag + "}} is inside <script> or <style>; use Html.data".
         end

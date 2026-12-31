@@ -2,7 +2,7 @@ use Browser.
 use State.
 use Collections.
 use Conversion.
-use "components/Catalogue".
+use "components/Catalogue.pooria".
 
 Browser.island("catalogue", function(props as Map[Any, Any]) as Func
   let tools as List[Any] be Conversion.expect_list(props["tools"]).

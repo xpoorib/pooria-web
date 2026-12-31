@@ -19,7 +19,8 @@ assert(view("<a href=\"{{x}}\">", {"x": "javascript:1"}) == "<a href=\"about:inv
 assert(view("{{#each xs}}{{index}}{{n}}{{top}};{{/each}}", {"xs": [{"n": "a"}, {"n": "b"}], "top": "!"}) == "0a!;1b!;", "loops see outer names").
 assert(view("{{#if a}}1{{else}}2{{/if}}{{#if b.c}}3{{/if}}", {"a": "", "b": {"c": 1}}) == "23", "conditions and paths").
 assert(view("{{! no }}x", {}) == "x", "comments").
-for bad in ["{{x", "{{#if a}}", "{{/if}}", "{{#if a}}{{/each}}", "{{nope}}", "<script>{{a}}</script>", "{{else}}", "{{> ../../etc/passwd}}"] do
+assert(view("total={{x}}", {"x": "5"}) == "total=5", "an equals sign in text is not an attribute").
+for bad in ["{{x", "{{#if a}}", "{{/if}}", "{{#if a}}{{/each}}", "{{nope}}", "<script>{{a}}</script>", "{{else}}", "{{> ../../etc/passwd}}", "<a href={{x}}>", "<a href = {{x}}>", "<div class={{&x}}>", "<a href={{x}} onclick=\"y\">"] do
   assert(Strings.starts_with(view(to_text(bad), {"a": 1}), "error: "), "refused: " + to_text(bad)).
 end
 let dir as Text be Files.temp_dir().

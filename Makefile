@@ -31,14 +31,20 @@ fetch $(B)/.fetched: tools/versions.env tools/fetch.sh
 	@touch $(B)/.fetched
 
 # the standard library plus the framework modules, embedded together
+# The pinned pooria-language embed.py registers only ".por" files, while
+# pooria-web sources use ".pooria". Staging therefore renames every module
+# to ".por" in $(O)/lib; the registered module name (the part before the
+# suffix) is unchanged, so `use WebApp.` etc. work either way. This is the
+# one place that translates between the two spellings.
 $(O)/stdlib_gen.c: $(B)/.fetched $(wildcard framework/*.pooria) $(STARTER) tools/embed.py
-	@mkdir -p $(O)/lib && rm -f $(O)/lib/*.pooria
-	@for f in framework/*.pooria; do test ! -e $(L)/lib/$$(basename $$f) || { echo "$$f shadows a standard module"; exit 1; }; done
-	cp $(L)/lib/*.pooria framework/*.pooria $(O)/lib/
+	@mkdir -p $(O)/lib && rm -f $(O)/lib/*.por $(O)/lib/*.pooria
+	@for f in framework/*.pooria; do b=$$(basename $$f .pooria); test ! -e $(L)/lib/$$b.por -a ! -e $(L)/lib/$$b.pooria || { echo "$$f shadows a standard module"; exit 1; }; done
+	@for src in $(L)/lib/*.por $(L)/lib/*.pooria; do test -e $$src || continue; b=$$(basename $$src); b=$${b%.*}; cp $$src $(O)/lib/$$b.por; done
+	@for f in framework/*.pooria; do cp $$f $(O)/lib/$$(basename $$f .pooria).por; done
 	@# the SQL binding comes from pooria-framework; only its import form differs
-	sed 's/^use "PooriaDBNative"/use PooriaDBNative/' $(F)/framework/PooriaDB.pooria > $(O)/lib/PooriaDB.pooria
-	cp $(F)/framework/PooriaDBNative.pooria $(O)/lib/
-	$(PYTHON) tools/embed.py tree templates/starter $(O)/lib/PwStarter.pooria
+	@if test -e $(F)/framework/PooriaDB.por; then sed 's/^use "PooriaDBNative"/use PooriaDBNative/' $(F)/framework/PooriaDB.por > $(O)/lib/PooriaDB.por; else sed 's/^use "PooriaDBNative"/use PooriaDBNative/' $(F)/framework/PooriaDB.pooria > $(O)/lib/PooriaDB.por; fi
+	@if test -e $(F)/framework/PooriaDBNative.por; then cp $(F)/framework/PooriaDBNative.por $(O)/lib/; else cp $(F)/framework/PooriaDBNative.pooria $(O)/lib/PooriaDBNative.por; fi
+	$(PYTHON) tools/embed.py tree templates/starter $(O)/lib/PwStarter.por
 	$(PYTHON) $(L)/tools/embed.py $(O)/lib $@
 
 $(O)/cli_gen.c: cli/Cli.pooria tools/embed.py

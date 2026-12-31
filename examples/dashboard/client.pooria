@@ -3,7 +3,7 @@ use Browser.
 use State.
 use JSON.
 use Conversion.
-use "components/Jobs".
+use "components/Jobs.pooria".
 
 Browser.island("board", function(props as Map[Any, Any]) as Func
   let jobs be State.signal(props["jobs"]).

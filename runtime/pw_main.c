@@ -1,8 +1,10 @@
 /* `pooria-web`: the POORIA toolchain with the framework linked in.
  *
  * Framework commands run the CLI program written in POORIA (cli/Cli.pooria,
- * embedded at build time). Every other command - run, check, test, fmt, build
- * FILE.pooria ... - goes to the unmodified upstream `por` command line.
+ * embedded at build time). Every other command - run, check, test, fmt,
+ * build FILE.pooria -o FILE.pbc ... - goes to the unmodified upstream `por`
+ * command line. The one routing seam is `build`: with `-o` it is the
+ * compiler's, without it is this project's `build [app.pooria] [--out DIR]`.
  */
 #include "pw_native.h"
 #include "compile.h"
@@ -14,9 +16,9 @@ static int is_ours(int argc, char **argv) {
   static const char *names[] = {"new", "dev", "start", "export", "routes", "doctor", "help",
                                 "--help", "-h", "version", "--version", "dev-error", NULL};
   if (argc < 2) return 1;
-  if (strcmp(argv[1], "build") == 0) { /* `build x.pooria` is the compiler's */
-    size_t n = argc > 2 ? strlen(argv[2]) : 0;
-    return !(n > 4 && strcmp(argv[2] + n - 4, ".pooria") == 0);
+  if (strcmp(argv[1], "build") == 0) { /* `build FILE -o OUT` is the compiler's */
+    for (int i = 2; i < argc; i++) if (strcmp(argv[i], "-o") == 0) return 0;
+    return 1;
   }
   for (int i = 0; names[i]; i++) if (strcmp(argv[1], names[i]) == 0) return 1;
   return 0;

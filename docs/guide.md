@@ -3,6 +3,52 @@
 Complete programs on this page can be saved as `app.pooria` and run with
 `pooria-web dev`.
 
+## From source to a running application
+
+Build the toolchain (this fetches the pinned pooria-language, pooria-db and
+pooria-framework sources listed in `tools/versions.env` and compiles them
+unmodified), then run the test suite — POORIA unit tests plus the real-HTTP
+end-to-end tests in `tests/run.py`:
+
+```
+git clone https://github.com/xpoorib/pooria-web && cd pooria-web
+make                  # bin/pooria-web
+make test
+```
+
+`make wasm` additionally builds the browser runtime; it is needed only for
+applications with a `client.pooria`. Then either scaffold an application or
+write one file by hand. This complete program is enough to start from:
+
+```pooria
+use WebApp.
+use Html.
+
+let app be WebApp.create({}).
+
+WebApp.get(app, "/hello/:name", function(c as Context) as Any
+  return Html.p({}, ["Hello, ", WebApp.param(c, "name")]).
+end).
+
+WebApp.run(app).
+```
+
+Save it as `app.pooria` and run it any of these ways:
+
+```
+pooria-web dev                      # http://127.0.0.1:8000, reloads on save
+pooria-web run app.pooria           # plain server on PORT (default 8000)
+pooria-web test                     # *_test.pooria files in this directory
+pooria-web routes                   # list routes without serving
+pooria-web build && pooria-web start   # dist/ production build
+```
+
+For a production server, set `POORIA_WEB_SECRET` (32+ characters;
+`pooria-web doctor` prints one) and put a TLS proxy in front: the built-in
+server speaks plain HTTP/1.1. Deployment details are in
+[deployment](deployment.md), the security model in [security](security.md),
+and which repository owns what in [architecture](architecture.md).
+
 ## Routes and responses
 
 A handler takes a `Context` and returns what to send:
@@ -330,7 +376,9 @@ WebApp.run(app).
 
 Handshakes from other sites are refused. `s.context` has the request, so
 `Auth.user_id(s.context)` works. Messages are text; `max_message` limits them,
-64 KiB by default.
+64 KiB by default. Binary frames are refused (close code 1003), as are
+reserved-bit and unmasked frames (1002); there are no extensions or
+subprotocol negotiation.
 
 ## State
 

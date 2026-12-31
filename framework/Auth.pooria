@@ -26,12 +26,17 @@ function hash_password(password as Text) as Text
 end
 
 function verify_password(password as Text, hash as Text) as Bool
-  let parts be Strings.split(hash, "$").
-  if len(parts) != 6 or parts[0] != "scrypt" or Strings.length(password) > 1000 then
+  attempt
+    let parts be Strings.split(hash, "$").
+    if len(parts) != 6 or parts[0] != "scrypt" or Strings.length(password) > 1000 then
+      return false.
+    end
+    let key as Text be PwNative.pw_scrypt(password, to_text(parts[4]), to_int(to_text(parts[1])), to_int(to_text(parts[2])), to_int(to_text(parts[3]))).
+    return PwNative.pw_constant_equal(key, to_text(parts[5])).
+  rescue e as Error
+    # malformed stored parameters: a failed check, not a crashed sign-in
     return false.
   end
-  let key as Text be PwNative.pw_scrypt(password, to_text(parts[4]), to_int(to_text(parts[1])), to_int(to_text(parts[2])), to_int(to_text(parts[3]))).
-  return PwNative.pw_constant_equal(key, to_text(parts[5])).
 end
 
 # Check a password for a user that may not exist (hash nil): takes the same
@@ -113,11 +118,15 @@ function token_claims(c as Context) as Any
   if not PwNative.pw_constant_equal(PwNative.pw_hmac_sha256(c.app.secret, "token:" + body), to_text(parts[1])) then
     return nil.
   end
-  let data as Map[Any, Any] be Conversion.expect_map(JSON.parse(Binary.bytes_str(Encoding.base64_decode(Strings.replace(Strings.replace(body, "-", "+"), "_", "/"))))).
-  if Conversion.expect_int(data["exp"]) < Time.now() then
+  attempt
+    let data as Map[Any, Any] be Conversion.expect_map(JSON.parse(Binary.bytes_str(Encoding.base64_decode(Strings.replace(Strings.replace(body, "-", "+"), "_", "/"))))).
+    if Conversion.expect_int(data["exp"]) < Time.now() then
+      return nil.
+    end
+    return data["claims"].
+  rescue e as Error
     return nil.
   end
-  return data["claims"].
 end
 
 # Middleware for API routes; handlers read c.state["claims"].

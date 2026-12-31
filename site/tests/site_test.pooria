@@ -1,6 +1,6 @@
 use WebApp.
 use Strings.
-use "../site".
+use "../site.pooria".
 
 let app be site.build().
 for path in ["/", "/guide", "/client", "/deployment", "/security", "/architecture"] do
